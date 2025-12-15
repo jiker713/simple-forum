@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>OpenForum - 在线论坛</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      line-height: 1.6;
+      background: #f9f9f9;
+      padding: 20px;
+      color: #333;
+    }
+    .container { max-width: 800px; margin: 0 auto; }
+    h1 { text-align: center; margin: 20px 0; }
+    .post-form {
+      background: white;
+      padding: 16px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+    .post-form input,
+    .post-form textarea {
+      width: 100%;
+      padding: 10px;
+      margin: 6px 0;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    .post-form button {
+      background: #1a73e8;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .post-form button:hover { background: #0d5bb8; }
+
+    .post {
+      background: white;
+      padding: 16px;
+      margin-bottom: 16px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .post-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 14px;
+      color: #666;
+    }
+    .post-title { font-size: 18px; font-weight: bold; margin-bottom: 8px; }
+    .post-content { margin-bottom: 12px; white-space: pre-wrap; }
+    .comment { margin-top: 8px; padding-left: 20px; border-left: 2px solid #eee; }
+    .comment-form {
+      margin-top: 8px;
+      display: flex;
+      gap: 6px;
+    }
+    .comment-form input {
+      flex: 1;
+      padding: 6px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    .comment-form button {
+      padding: 6px 10px;
+      background: #34a853;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>OpenForum</h1>
+
+    <div class="post-form">
+      <input type="text" id="postTitle" placeholder="标题（可选）" />
+      <textarea id="postContent" rows="4" placeholder="写下你的想法..."></textarea>
+      <button onclick="createPost()">发布帖子</button>
+    </div>
+
+    <div id="posts"></div>
+  </div>
+
+  <script>
+    async function createPost() {
+      const title = document.getElementById('postTitle').value.trim();
+      const content = document.getElementById('postContent').value.trim();
+      if (!content) return alert('内容不能为空');
+
+      try {
+        const res = await fetch('/api/posts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, content })
+        });
+        if (res.ok) {
+          loadPosts();
+          document.getElementById('postTitle').value = '';
+          document.getElementById('postContent').value = '';
+        } else {
+          alert('发帖失败');
+        }
+      } catch (e) {
+        alert('网络错误');
+      }
+    }
+
+    async function addComment(postId) {
+      const input = document.getElementById(`comment-input-${postId}`);
+      const text = input.value.trim();
+      if (!text) return;
+
+      try {
+        const res = await fetch('/api/comments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ post_id: postId, content: text })
+        });
+        if (res.ok) {
+          loadPosts();
+          input.value = '';
+        }
+      } catch (e) {
+        alert('评论失败');
+      }
+    }
+
+    async function loadPosts() {
+      try {
+        const res = await fetch('/api/posts');
+        const posts = await res.json();
+        renderPosts(posts);
+      } catch (e) {
+        document.getElementById('posts').innerHTML = '<p>加载失败</p>';
+      }
+    }
+
+    function renderPosts(posts) {
+      const container = document.getElementById('posts');
+      container.innerHTML = '';
+
+      posts.forEach(post => {
+        const postEl = document.createElement('div');
+        postEl.className = 'post';
+        postEl.innerHTML = `
+          <div class="post-header">
+            <span>${new Date(post.created_at).toLocaleString()}</span>
+          </div>
+          <div class="post-title">${post.title}</div>
+          <div class="post-content">${post.content}</div>
+          <div>
+            ${post.comments.map(c => 
+              `<div class="comment">${c.content} <small>— ${new Date(c.created_at).toLocaleTimeString()}</small></div>`
+            ).join('')}
+          </div>
+          <div class="comment-form">
+            <input type="text" id="comment-input-${post.id}" placeholder="写评论..." />
+            <button onclick="addComment(${post.id})">评论</button>
+          </div>
+        `;
+        container.appendChild(postEl);
+      });
+    }
+
+    // 初始加载
+    loadPosts();
+  </script>
+</body>
+</html>
